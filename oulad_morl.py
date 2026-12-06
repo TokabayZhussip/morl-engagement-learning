@@ -339,6 +339,92 @@ def make_demo(out_dir, n_students=1200, seed=0):
 
 
 # ---------------------------------------------------------------------------
+# 7. Суреттер (дайын CSV нәтижелерінен салынады)
+# ---------------------------------------------------------------------------
+def make_plots(out):
+    import matplotlib; matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import ListedColormap
+    df = pd.read_csv(os.path.join(out, "natizheler.csv"), encoding="utf-8-sig")
+    lin = df[df.kind == "linear"].copy()
+    lin["pareto"] = lin.pareto.astype(str).str.lower().isin(["true", "1"])
+    BLUE, RED, GREEN, PURPLE, GREY = "#2E5A87", "#C44E52", "#55A868", "#8172B2", "#9AA5B1"
+
+    # Сурет 1. Парето-шекара
+    fig, ax = plt.subplots(figsize=(7.5, 5.5))
+    ax.scatter(lin.engagement, lin.learning, s=45, color=GREY, zorder=3, label="Сызықтық салмақ w (барлық нүктелер)")
+    P = lin[lin.pareto].sort_values("engagement")
+    ax.plot(P.engagement, P.learning, "-o", color=BLUE, lw=2, ms=7, zorder=4, label="Парето-шекара")
+    for r in lin.itertuples():
+        ax.annotate(f"w={r.w_eng:.1f}", (r.engagement, r.learning), textcoords="offset points",
+                    xytext=(6, 5), fontsize=8, color="#333333")
+    mk = {"Бейімделмелі w(s)": ("*", RED, 260), "Мінез-құлық саясаты (деректер)": ("s", GREEN, 110),
+          "Кездейсоқ саясат": ("X", PURPLE, 120)}
+    for name, (m, c, sz) in mk.items():
+        r = df[df.policy == name].iloc[0]
+        ax.scatter(r.engagement, r.learning, marker=m, s=sz, color=c, label=name, zorder=5)
+    ax.set_xlabel("Орташа апталық тартылу (нормаланған)")
+    ax.set_ylabel("Оқу нәтижесі марапаты (эпизодқа)")
+    ax.set_title("1-сурет. Тартылу мен оқу нәтижелері арасындағы Парето-шекара")
+    ax.grid(alpha=.3); ax.legend(fontsize=8, loc="lower right")
+    fig.tight_layout(); fig.savefig(os.path.join(out, "pareto_shekara.png"), dpi=200); plt.close(fig)
+
+    # Сурет 2. Саясаттарды салыстыру (95 % сенім аралығымен)
+    knee = lin.assign(k=(lin.engagement - lin.engagement.min()) / (np.ptp(lin.engagement) + 1e-9)
+                        + (lin.learning - lin.learning.min()) / (np.ptp(lin.learning) + 1e-9)).sort_values("k").iloc[-1]
+    rows = [("Мінез-құлық\n(деректер)", "Мінез-құлық саясаты (деректер)", GREEN),
+            ("Кездейсоқ", "Кездейсоқ саясат", PURPLE),
+            ("Тек оқу\n(w=0)", "w_eng=0.0", GREY),
+            ("Тек тартылу\n(w=1)", "w_eng=1.0", GREY),
+            (f"Теңгерімді\n(w={knee.w_eng:.1f})", knee.policy, BLUE),
+            ("Бейімделмелі\nw(s)", "Бейімделмелі w(s)", RED)]
+    sel = [df[df.policy == p].iloc[0] for _, p, _ in rows]
+    labels = [l for l, _, _ in rows]; colors = [c for _, _, c in rows]
+    metrics = [("engagement", "engagement_ci", "Орташа апталық тартылу", 1),
+               ("learning", "learning_ci", "Оқу нәтижесі марапаты", 1),
+               ("success", "success_ci", "Курсты сәтті аяқтау, %", 100)]
+    fig, axes = plt.subplots(1, 3, figsize=(14, 4.8))
+    for ax, (m, ci, title, k) in zip(axes, metrics):
+        vals = [r[m] * k for r in sel]; errs = [r[ci] * k for r in sel]
+        bars = ax.bar(range(len(sel)), vals, yerr=errs, color=colors, capsize=3, edgecolor="white")
+        for b, v, e in zip(bars, vals, errs):
+            ax.text(b.get_x() + b.get_width() / 2, v + e, f"{v:.1f}" if k == 100 else (f"{v:.3f}" if m == "engagement" else f"{v:.2f}"),
+                    ha="center", va="bottom", fontsize=8, fontweight="bold")
+        ax.set_xticks(range(len(sel))); ax.set_xticklabels(labels, fontsize=7)
+        ax.set_title(title, fontsize=10); ax.grid(axis="y", alpha=.3)
+        lo = min(vals) * 0.85 if m != "learning" else 0
+        ax.set_ylim(lo, max(v + e for v, e in zip(vals, errs)) * 1.12)
+    fig.suptitle("2-сурет. Марапат функциялары бойынша саясаттарды салыстыру (95 % сенім аралығы)")
+    fig.tight_layout(); fig.savefig(os.path.join(out, "salystyru.png"), dpi=200); plt.close(fig)
+
+    # Сурет 3. Бейімделмелі саясат картасы
+    pol = pd.read_csv(os.path.join(out, "beiimdelmeli_sayasat.csv"), encoding="utf-8-sig")
+    pol = pol[pol["тартылу"] != "белсенді емес"]
+    eng_n = ["төмен", "орташа", "жоғары"]; perf_n = ["бағасы жоқ", "<60", "60–80", "≥80"]
+    ph_n = ["курс басы", "ортасы", "соңы"]
+    act_n = ACTIONS[:4]; short = ["Мазмұн +\nпрогресс", "Квиз +\nчеллендж", "Форум +\nрейтинг", "Аралас\nпакет"]
+    cmap = ListedColormap(["#8FB8DE", "#F2B880", "#9BD39B", "#D7B5E3"])
+    fig, axes = plt.subplots(1, 3, figsize=(14, 4.2))
+    for ax, ph in zip(axes, ph_n):
+        M = np.full((3, 4), np.nan)
+        for r in pol[pol["кезең"] == ph].itertuples(index=False):
+            if r[3] in act_n:
+                M[eng_n.index(r[0]), perf_n.index(r[1])] = act_n.index(r[3])
+        ax.imshow(np.ma.masked_invalid(M), cmap=cmap, vmin=-0.5, vmax=3.5, aspect="auto")
+        for i in range(3):
+            for j in range(4):
+                ax.text(j, i, "—" if np.isnan(M[i, j]) else short[int(M[i, j])],
+                        ha="center", va="center", fontsize=7.5)
+        ax.set_xticks(range(4)); ax.set_xticklabels(perf_n, fontsize=8)
+        ax.set_yticks(range(3)); ax.set_yticklabels(eng_n, fontsize=8)
+        ax.set_xlabel("Үлгерім (орташа балл)"); ax.set_title(f"Кезең: {ph}", fontsize=10)
+    axes[0].set_ylabel("Тартылу деңгейі")
+    fig.suptitle("3-сурет. Бейімделмелі саясат: күйге байланысты ұсынылатын геймификация элементі")
+    fig.tight_layout(); fig.savefig(os.path.join(out, "sayasat_kartasy.png"), dpi=200); plt.close(fig)
+    print(f"    Суреттер сақталды: pareto_shekara.png, salystyru.png, sayasat_kartasy.png")
+
+
+# ---------------------------------------------------------------------------
 # 6. Негізгі эксперимент
 # ---------------------------------------------------------------------------
 def main():
@@ -349,7 +435,10 @@ def main():
     ap.add_argument("--gamma", type=float, default=0.95)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", default="./natizheler")
+    ap.add_argument("--plots-only", action="store_true", help="тек суреттерді дайын CSV-дан қайта салу")
     args = ap.parse_args()
+    if args.plots_only:
+        make_plots(args.out); return
     if args.demo:
         args.data = "./demo_OULAD"; make_demo(args.data)
     os.makedirs(args.out, exist_ok=True)
@@ -395,25 +484,7 @@ def main():
                          ұсынылатын_әрекет=ACTIONS[int(acts[np.argmax(Qa[s, acts])])]))
     pd.DataFrame(rows).to_csv(os.path.join(args.out, "beiimdelmeli_sayasat.csv"), index=False, encoding="utf-8-sig")
 
-    # Парето графигі
-    import matplotlib; matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(7.5, 5.5))
-    ax.plot(lin.engagement, lin.learning, "o-", color="#4C72B0", label="Сызықтық скаляризация (w)")
-    for r in lin.itertuples():
-        ax.annotate(f"{r.w_eng}", (r.engagement, r.learning), textcoords="offset points", xytext=(5, 4), fontsize=8)
-    P = lin[lin.pareto]
-    ax.scatter(P.engagement, P.learning, s=120, facecolors="none", edgecolors="#4C72B0", label="Парето-оңтайлы")
-    mk = {"Бейімделмелі w(s)": ("*", "#C44E52"), "Мінез-құлық саясаты (деректер)": ("s", "#55A868"),
-          "Кездейсоқ саясат": ("x", "#8172B2")}
-    for name, (m, c) in mk.items():
-        r = df[df.policy == name].iloc[0]
-        ax.scatter(r.engagement, r.learning, marker=m, s=160, color=c, label=name, zorder=5)
-    ax.set_xlabel("Орташа апталық тартылу (нормаланған)")
-    ax.set_ylabel("Оқу нәтижесі марапаты (эпизодқа)")
-    ax.set_title("Тартылу мен оқу нәтижелері арасындағы Парето-шекара")
-    ax.grid(alpha=.3); ax.legend(fontsize=8, loc="best")
-    fig.tight_layout(); fig.savefig(os.path.join(args.out, "pareto_shekara.png"), dpi=200)
+    make_plots(args.out)
 
     # Қазақша қорытынды
     a = df[df.policy == "Бейімделмелі w(s)"].iloc[0]
