@@ -1,0 +1,52 @@
+A. 20 independent training runs (seeds 1000-1019), 15000 episodes each
+
+policy                                   engagement         learning        success % Pareto freq
+w = 0.0                          0.369 ± 0.005     6.21 ± 0.10     59.6 ± 0.8          80%
+w = 0.1                          0.374 ± 0.009     6.22 ± 0.11     59.2 ± 0.8          75%
+w = 0.2                          0.380 ± 0.008     6.23 ± 0.06     58.9 ± 0.9          90%
+w = 0.3                          0.399 ± 0.011     6.12 ± 0.11     57.5 ± 1.4          90%
+w = 0.4                          0.409 ± 0.008     6.03 ± 0.05     56.0 ± 0.9          70%
+w = 0.5                          0.413 ± 0.008     5.93 ± 0.15     55.4 ± 1.1          75%
+w = 0.6                          0.416 ± 0.007     5.78 ± 0.18     55.1 ± 1.0          60%
+w = 0.7                          0.420 ± 0.006     5.56 ± 0.19     54.4 ± 0.9          65%
+w = 0.8                          0.426 ± 0.006     5.34 ± 0.10     53.9 ± 0.8          60%
+w = 0.9                          0.427 ± 0.006     5.16 ± 0.14     53.7 ± 1.1          60%
+w = 1.0                          0.429 ± 0.005     5.20 ± 0.09     53.8 ± 0.7          85%
+adaptive                         0.414 ± 0.007     5.91 ± 0.13     55.5 ± 0.8          60%
+
+Spearman rho(w, engagement) over seed means: +1.00
+Spearman rho(w, learning) over seed means: -0.95
+Spearman rho(w, success) over seed means: -0.99
+
+Paired differences adaptive minus fixed weight (mean, SD, 95% CI half-width, share of seeds > 0):
+  adaptive - w=0.5, engagement: +0.001 ± 0.004 (SD 0.009; >0 in 55% of seeds)
+  adaptive - w=0.5, learning  : -0.021 ± 0.072 (SD 0.165; >0 in 50% of seeds)
+  adaptive - w=0.5, success   : +0.040 ± 0.430 (SD 0.982; >0 in 45% of seeds)
+  adaptive - w=0.6, engagement: -0.002 ± 0.004 (SD 0.009; >0 in 50% of seeds)
+  adaptive - w=0.6, learning  : +0.135 ± 0.082 (SD 0.188; >0 in 70% of seeds)
+  adaptive - w=0.6, success   : +0.423 ± 0.549 (SD 1.253; >0 in 70% of seeds)
+  adaptive - w=0.7, engagement: -0.006 ± 0.004 (SD 0.009; >0 in 25% of seeds)
+  adaptive - w=0.7, learning  : +0.347 ± 0.105 (SD 0.241; >0 in 95% of seeds)
+  adaptive - w=0.7, success   : +1.087 ± 0.492 (SD 1.123; >0 in 80% of seeds)
+
+Mixture check (point estimates, seed means): no two-policy mixture of fixed weights dominates the adaptive weight
+
+B. Sensitivity of the adaptive weight (5 seeds each)
+
+  adaptive 0.8/0.5/0.3 (paper)     eng 0.407 ± 0.007  learn  5.94 ± 0.12  success  55.6 ± 0.7%
+  adaptive 0.9/0.5/0.1             eng 0.398 ± 0.011  learn  5.85 ± 0.19  success  56.7 ± 0.9%
+  adaptive 0.7/0.5/0.3             eng 0.410 ± 0.007  learn  6.07 ± 0.09  success  55.6 ± 0.9%
+  adaptive reversed 0.3/0.5/0.8    eng 0.421 ± 0.004  learn  5.75 ± 0.12  success  54.7 ± 0.7%
+
+C. Alternative learning rewards (11 fixed weights, 5 seeds each)
+
+  paper          rho(w,eng) +1.00  rho(w,success) -0.97  | w=0: eng 0.369, success 59.6%  | w=1: eng 0.428, success 53.8%
+  grades only    rho(w,eng) +1.00  rho(w,success) -0.89  | w=0: eng 0.368, success 58.4%  | w=1: eng 0.428, success 53.8%
+  outcome only   rho(w,eng) +0.98  rho(w,success) -0.86  | w=0: eng 0.312, success 64.6%  | w=1: eng 0.428, success 53.8%
+
+D. Alternative activity-to-action mappings (11 fixed weights, 5 seeds each)
+
+  forum only forumng                 rho(w,eng) +0.95  rho(w,learn) -0.98  rho(w,success) -0.89  | success w=0 58.7% -> w=1 55.5%
+  quiz incl. questionnaire->content  rho(w,eng) +0.97  rho(w,learn) -0.99  rho(w,success) -0.96  | success w=0 59.2% -> w=1 52.6%
+  dominance threshold 0.6            rho(w,eng) +0.96  rho(w,learn) -0.94  rho(w,success) -0.61  | success w=0 57.8% -> w=1 56.0%
+
