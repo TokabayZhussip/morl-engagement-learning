@@ -15,6 +15,7 @@ r = w · r_тартылу + (1 − w) · r_оқу
 data/             OULAD деректері (studentVle.csv GitHub-тың 100 МБ шегіне байланысты .gz түрінде сығылған)
 natizheler/       эксперимент нәтижелері
 oulad_morl.py     эксперимент коды
+preprocessing_stats.py  деректерді алдын ала өңдеу статистикасы (тіркелулер, алып тастау критерийлері)
 requirements.txt  қажетті кітапханалар
 ```
 
@@ -37,6 +38,28 @@ python oulad_morl.py
 
 Синтетикалық деректерде тексеру: `python oulad_morl.py --demo`
 Суреттерді дайын нәтижелерден қайта салу (оқытусыз): `python oulad_morl.py --plots-only`
+
+## Қайталанушылық (Reproducibility)
+
+| Параметр | Мәні |
+|---|---|
+| Код нұсқасы | релиз `v1.0` (https://github.com/TokabayZhussip/morl-engagement-learning/releases/tag/v1.0) |
+| Random seed | `42` (әдепкі мән) |
+| Q-learning эпизодтары / бағалау траекториялары | 15 000 / 4 000 |
+| Тексерілген орта | Python 3.12, NumPy 2.2.1, pandas 2.3.3, Matplotlib 3.10.8 |
+
+Нәтижелерді қайталау:
+
+```bash
+git clone https://github.com/TokabayZhussip/morl-engagement-learning
+cd morl-engagement-learning
+git checkout v1.0
+pip install -r requirements.txt
+python preprocessing_stats.py       # деректерді іріктеу статистикасы
+python oulad_morl.py --seed 42      # эксперимент → natizheler/
+```
+
+Бір seed-пен алынған нәтижелер стохастикалық: басқа seed кезінде сандар аздап өзгереді.
 
 ## Нәтижелер (`natizheler/`)
 
